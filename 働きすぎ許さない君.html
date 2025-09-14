@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>講師勤務分析ツール | 週間出勤日数チェッカー</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 1200px;
+            width: 100%;
+            padding: 40px;
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 20px;
+            text-align: center;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            transform: scale(1.02);
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+            transform: scale(1.05);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            color: #333;
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+
+        .upload-subtext {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .results {
+            margin-top: 40px;
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            padding: 20px;
+            color: white;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+            transform: translateY(0);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.4);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .stat-detail {
+            font-size: 0.85em;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #eee;
+            transition: background-color 0.3s ease;
+        }
+
+        tbody tr:hover {
+            background-color: rgba(102, 126, 234, 0.05);
+        }
+
+        tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .badge-high {
+            background: #ff4757;
+            color: white;
+        }
+
+        .badge-medium {
+            background: #ffa502;
+            color: white;
+        }
+
+        .badge-normal {
+            background: #05c46b;
+            color: white;
+        }
+
+        .warning-box {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .warning-box h3 {
+            margin-bottom: 10px;
+        }
+
+        .warning-list {
+            list-style: none;
+            padding-left: 20px;
+        }
+
+        .warning-list li:before {
+            content: "⚠️ ";
+            margin-right: 5px;
+        }
+
+        .reset-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .reset-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .period-info {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+
+        .warning-list {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .warning-list li {
+            padding: 0.5rem 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .warning-list li:before {
+            content: "⚠️";
+            margin-right: 0.75rem;
+            font-size: 1.125rem;
+        }
+
+        h2 {
+            color: #f8fafc;
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .upload-area {
+                padding: 3rem 1rem;
+            }
+
+            .upload-icon {
+                font-size: 4rem;
+            }
+
+            .upload-text {
+                font-size: 1.25rem;
+            }
+
+            table {
+                font-size: 0.875rem;
+            }
+
+            th, td {
+                padding: 0.75rem 1rem;
+            }
+
+            .stat-card {
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 働きすぎ許さない君</h1>
+        <p class="subtitle">Excelファイルから週間出勤日数・連勤日数を自動分析</p>
+        
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <p class="upload-text">エクセルファイルをドロップ</p>
+            <p class="upload-subtext">または クリックしてファイルを選択</p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls">
+        </div>
+
+        <div class="results" id="results">
+            <div class="period-info" id="periodInfo"></div>
+            
+            <div class="stats-grid" id="statsGrid">
+                <!-- 統計カードがここに表示されます -->
+            </div>
+
+            <h2 style="margin-bottom: 20px; color: #333;">講師別詳細データ</h2>
+            <table id="resultsTable">
+                <thead>
+                    <tr>
+                        <th>講師名</th>
+                        <th>週間出勤日数</th>
+                        <th>最大連勤日数</th>
+                        <th>最大連続コマ数</th>
+                        <th>状態</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- 結果がここに表示されます -->
+                </tbody>
+            </table>
+
+            <div class="warning-box" id="warningBox">
+                <h3>⚠️ 労務管理上の注意事項</h3>
+                <ul class="warning-list" id="warningList">
+                    <!-- 警告がここに表示されます -->
+                </ul>
+            </div>
+
+            <button class="reset-btn" onclick="resetAnalysis()">別のファイルを分析</button>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const results = document.getElementById('results');
+
+        // ドラッグ&ドロップの設定
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFile(e.dataTransfer.files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', raw: false, dateNF: 'h:mm' });
+                    analyzeSchedule(workbook);
+                } catch (error) {
+                    alert('ファイルの読み込みに失敗しました。正しいエクセルファイルか確認してください。');
+                    console.error(error);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function analyzeSchedule(workbook) {
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            const data = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "", raw: false });
+            
+            // 講師データを格納
+            const teacherData = {};
+            const timeSlots = [];
+            
+            // 時間スロットを特定
+            for (let row = 2; row < data.length; row++) {
+                const timeCell = data[row][0];
+                if (timeCell && timeCell.toString().includes(':') && !timeCell.includes('～')) {
+                    timeSlots.push({
+                        row: row,
+                        time: timeCell
+                    });
+                }
+            }
+
+            // 各時間枠でデータを収集
+            for (let slotIndex = 0; slotIndex < timeSlots.length; slotIndex++) {
+                const slot = timeSlots[slotIndex];
+                const endRow = (slotIndex < timeSlots.length - 1) ? timeSlots[slotIndex + 1].row - 1 : data.length - 1;
+                
+                // 各曜日をチェック
+                for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+                    const teacherCol = 2 + dayIndex * 2;  // 講師列
+                    
+                    // この時間枠の全行をチェック
+                    for (let row = slot.row; row <= endRow && row < data.length; row++) {
+                        const teacher = data[row][teacherCol];
+                        
+                        if (teacher && typeof teacher === 'string' && teacher.trim() !== '') {
+                            const cleanName = teacher.trim();
+                            
+                            // 特殊な記号を除外
+                            if (!cleanName.includes('振') && !cleanName.includes('欠') && 
+                                !cleanName.includes('キャンセル') && cleanName.length <= 10 &&
+                                !cleanName.includes('自習') && !cleanName.includes('GAIA')) {
+                                
+                                if (!teacherData[cleanName]) {
+                                    teacherData[cleanName] = {
+                                        daysWorked: new Set()
+                                    };
+                                }
+                                
+                                teacherData[cleanName].daysWorked.add(dayIndex);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 統計を計算して表示
+            displayResults(calculateStats(teacherData), data);
+        }
+
+        function calculateStats(teacherData) {
+            const results = [];
+            
+            for (const [name, data] of Object.entries(teacherData)) {
+                // 週間出勤日数
+                const weeklyDays = data.daysWorked.size;
+                
+                // 最大連勤日数を計算
+                const daysArray = Array.from(data.daysWorked).sort((a, b) => a - b);
+                let maxConsecutive = 1;
+                let current = 1;
+                
+                for (let i = 1; i < daysArray.length; i++) {
+                    if (daysArray[i] === daysArray[i-1] + 1) {
+                        current++;
+                        maxConsecutive = Math.max(maxConsecutive, current);
+                    } else {
+                        current = 1;
+                    }
+                }
+                
+                results.push({
+                    name: name,
+                    weeklyDays: weeklyDays,
+                    maxConsecutiveDays: maxConsecutive
+                });
+            }
+            
+            return results.sort((a, b) => b.weeklyDays - a.weeklyDays);
+        }
+
+        function displayResults(stats, rawData) {
+            // 期間情報を取得
+            let periodText = "分析期間: ";
+            if (rawData[1]) {
+                const dates = [];
+                for (let i = 1; i < rawData[1].length; i += 2) {
+                    if (rawData[1][i] && rawData[1][i].includes('月')) {
+                        dates.push(rawData[1][i]);
+                    }
+                }
+                if (dates.length > 0) {
+                    periodText += `${dates[0]} ～ ${dates[dates.length - 1]}`;
+                }
+            }
+            document.getElementById('periodInfo').textContent = periodText;
+
+            // 統計カードを表示
+            const statsGrid = document.getElementById('statsGrid');
+            statsGrid.innerHTML = '';
+            
+            // 全講師数
+            const totalCard = createStatCard('全講師数', stats.length + '名', '');
+            statsGrid.appendChild(totalCard);
+            
+            // 週7日勤務
+            const fullWeek = stats.filter(s => s.weeklyDays === 7);
+            const fullWeekCard = createStatCard(
+                '週7日勤務', 
+                fullWeek.length + '名',
+                fullWeek.map(s => s.name).join(', ')
+            );
+            statsGrid.appendChild(fullWeekCard);
+            
+            // 最多連勤
+            const maxConsec = Math.max(...stats.map(s => s.maxConsecutiveDays));
+            const longestStreak = stats.filter(s => s.maxConsecutiveDays === maxConsec);
+            const streakCard = createStatCard(
+                '最長連勤記録',
+                maxConsec + '日',
+                longestStreak.map(s => s.name).join(', ')
+            );
+            statsGrid.appendChild(streakCard);
+
+            // テーブルに結果を表示
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '';
+            
+            stats.forEach(stat => {
+                const row = document.createElement('tr');
+                
+                // 状態バッジを決定
+                let badgeClass = 'badge-normal';
+                let badgeText = '通常';
+                
+                if (stat.weeklyDays >= 6) {
+                    badgeClass = 'badge-high';
+                    badgeText = '危険';
+                } else if (stat.weeklyDays === 5) {
+                    badgeClass = 'badge-medium';
+                    badgeText = '注意';
+                }
+                
+                row.innerHTML = `
+                    <td><strong>${stat.name}</strong></td>
+                    <td>${stat.weeklyDays}日</td>
+                    <td>${stat.maxConsecutiveDays}日</td>
+                    <td>${stat.maxConsecutiveSlots}コマ</td>
+                    <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+
+            // 警告表示
+            const warnings = [];
+            const overworked = stats.filter(s => s.weeklyDays >= 7);
+            if (overworked.length > 0) {
+                warnings.push(`${overworked.map(s => s.name).join(', ')} は週7日勤務で休日がありません`);
+            }
+            
+            const longStreak = stats.filter(s => s.maxConsecutiveDays >= 6);
+            if (longStreak.length > 0) {
+                warnings.push(`${longStreak.map(s => s.name).join(', ')} は6日以上の連続勤務があります`);
+            }
+            
+            if (warnings.length > 0) {
+                const warningBox = document.getElementById('warningBox');
+                const warningList = document.getElementById('warningList');
+                warningList.innerHTML = warnings.map(w => `<li>${w}</li>`).join('');
+                warningBox.style.display = 'block';
+            }
+
+            // 結果エリアを表示
+            uploadArea.style.display = 'none';
+            results.style.display = 'block';
+        }
+
+        function createStatCard(label, value, detail) {
+            const card = document.createElement('div');
+            card.className = 'stat-card';
+            card.innerHTML = `
+                <div class="stat-label">${label}</div>
+                <div class="stat-value">${value}</div>
+                ${detail ? `<div class="stat-detail">${detail}</div>` : ''}
+            `;
+            return card;
+        }
+
+        function resetAnalysis() {
+            uploadArea.style.display = 'block';
+            results.style.display = 'none';
+            fileInput.value = '';
+            document.getElementById('warningBox').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
